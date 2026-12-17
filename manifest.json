@@ -1,0 +1,9 @@
+{
+  "name": "Physics Lab Exam Trainer",
+  "short_name": "Lab Trainer",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#0f766e",
+  "description": "مدرب امتحان النتائج التحريري لمعمل الفيزياء (حرارة + خواص المادة)"
+}
