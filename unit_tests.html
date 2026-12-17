@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:," />
+  <title>Physics Lab Exam Trainer — Unit Tests</title>
+</head>
+<body>
+  <pre id="results">Running...</pre>
+  <script type="module">
+    import { EXPERIMENTS, getExperimentById, generateExamSpec } from '../src/experiments.js';
+    import { normalizeNumericInput } from '../src/i18n.js';
+    import { linearRegression, withinTolerance, formatNumber } from '../src/math.js';
+    import { buildMillimeterGraphSvg } from '../src/graph.js';
+    import { renderExperimentDiagram } from '../src/diagrams.js';
+
+    const log = [];
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) {
+      if (cond) {
+        passed++;
+        log.push(`PASS: ${msg}`);
+      } else {
+        failed++;
+        log.push(`FAIL: ${msg}`);
+      }
+    }
+
+    function assertClose(actual, expected, tol, msg) {
+      const diff = Math.abs(actual - expected);
+      assert(Number.isFinite(actual) && diff <= tol, `${msg} (got ${actual}, expected ${expected} ± ${tol})`);
+    }
+
+    // 1. Verify all 10 experiments exist
+    assert(EXPERIMENTS.length === 10, 'All 10 experiments configured');
+    assert(EXPERIMENTS.filter(e => e.hasGraph).length === 4, 'Exactly 4 graph experiments');
+    assert(EXPERIMENTS.filter(e => !e.hasGraph).length === 6, 'Exactly 6 non-graph experiments');
+
+    // 2. Verify Dataset #1 results for EVERY experiment
+    // H1 Thermal Conductivity
+    {
+      const h1 = getExperimentById('H1');
+      const sol = h1.solve(h1.presets[0]);
+      assertClose(sol.answers.A, 11.341, 0.02, 'H1 PDF #1 A ≈ 11.34 cm²');
+      assertClose(sol.answers.K, 0.441, 0.01, 'H1 PDF #1 K ≈ 0.44 cal/cm·s·°C');
+    }
+
+    // H4 Specific Heat of a Solid
+    {
+      const h4 = getExperimentById('H4');
+      const sol = h4.solve(h4.presets[0]);
+      assertClose(sol.answers.s1, 0.0878, 0.002, 'H4 PDF #1 s1 ≈ 0.088 cal/gm·°C');
+    }
+
+    // H5 Melting Point of Wax
+    {
+      const h5 = getExperimentById('H5');
+      const sol = h5.solve(h5.presets[0]);
+      assertClose(sol.answers.mp, 59, 0.5, 'H5 PDF #1 M.P. = 59 °C');
+    }
+
+    // H7 Boyle's Law & Atmospheric Pressure
+    {
+      const h7 = getExperimentById('H7');
+      const sol = h7.solve(h7.presets[0]);
+      assertClose(sol.answers.Pa_cmHg, 76, 8, 'H7 PDF #1 Pa ≈ 76 cm Hg');
+      assertClose(sol.answers.Pa_1e5, 1.01, 0.12, 'H7 PDF #1 Pa ≈ 1.01 × 10^5 Pa');
+    }
+
+    // P2 Simple Pendulum
+    {
+      const p2 = getExperimentById('P2');
+      const sol = p2.solve(p2.presets[0]);
+      assertClose(sol.answers.slope, 4.03, 0.1, 'P2 #1 slope ≈ 4.03 s²/m');
+      assertClose(sol.answers.g, 9.80, 0.25, 'P2 #1 g ≈ 9.80 m/s²');
+    }
+
+    // P5 Surface Tension (Capillary Tube)
+    {
+      const p5 = getExperimentById('P5');
+      const sol = p5.solve(p5.presets[0]);
+      assertClose(sol.answers.gamma, 0.07056, 0.001, 'P5 PDF #1 gamma ≈ 0.0706 N/m');
+    }
+
+    // P6 Surface Tension (Drop Weight)
+    {
+      const p6 = getExperimentById('P6');
+      const sol = p6.solve(p6.presets[0]);
+      assertClose(sol.answers.m1, 0.02, 0.001, 'P6 PDF #1 m1 = 0.02 × 10^-3 kg');
+      assertClose(sol.answers.m2, 0.0494, 0.001, 'P6 PDF #1 m2 = 0.0494 × 10^-3 kg');
+      assertClose(sol.answers.gamma1, 29.15, 0.1, 'P6 PDF #1 gamma1 ≈ 29.15 × 10^-3 N/m');
+    }
+
+    // P7 Stokes' Law Viscosity
+    {
+      const p7 = getExperimentById('P7');
+      const sol = p7.solve(p7.presets[0]);
+      assertClose(sol.answers.v_avg, 0.299, 0.01, 'P7 PDF #1 v_avg ≈ 0.299 m/s');
+      assertClose(sol.answers.eta, 0.107, 0.005, 'P7 PDF #1 eta ≈ 0.107 kg/m·s');
+    }
+
+    // P8 Poiseuille's Method
+    {
+      const p8 = getExperimentById('P8');
+      const sol = p8.solve(p8.presets[0]);
+      assertClose(sol.answers.slope, 6.071, 0.05, 'P8 PDF #1 slope ≈ 6.07 cm³/s');
+      assertClose(sol.answers.eta, 1.28, 0.04, 'P8 PDF #1 eta ≈ 1.28 × 10^-3 kg/m·s');
+    }
+
+    // P9 Venturi Meter
+    {
+      const p9 = getExperimentById('P9');
+      const sol = p9.solve(p9.presets[0]);
+      assertClose(sol.answers.v1, 20.39, 0.1, 'P9 PDF #1 v1 ≈ 20.39 cm/s');
+      assertClose(sol.answers.Q_theo, 57.80, 0.2, 'P9 PDF #1 Q_theo ≈ 57.80 cm³/s');
+      assertClose(sol.answers.Q_actual, 46.00, 0.05, 'P9 PDF #1 Q_actual = 46.00 cm³/s');
+    }
+
+    // 3. Test all 3 presets + 5 seeded random runs per experiment
+    for (const exp of EXPERIMENTS) {
+      for (let p = 0; p < exp.presets.length; p++) {
+        const sol = exp.solve(exp.presets[p]);
+        for (const f of exp.inputsSchema) {
+          const val = sol.answers[f.key];
+          assert(Number.isFinite(val), `${exp.id} preset #${p + 1} ${f.key} is finite (${val})`);
+        }
+      }
+
+      const dA = exp.generateDataset(`${exp.id}-TEST-SEED`);
+      const dB = exp.generateDataset(`${exp.id}-TEST-SEED`);
+      assert(JSON.stringify(dA) === JSON.stringify(dB), `${exp.id} generator is deterministic for identical seed`);
+
+      for (let k = 0; k < 5; k++) {
+        const ds = exp.generateDataset(`${exp.id}-RAND-${k}`);
+        const sol = exp.solve(ds);
+        for (const f of exp.inputsSchema) {
+          const val = sol.answers[f.key];
+          assert(Number.isFinite(val) && val > 0, `${exp.id} random #${k} ${f.key} > 0 (${formatNumber(val, 3)})`);
+        }
+        if (exp.hasGraph) {
+          const disp = exp.prepareDisplayData(ds);
+          const built = buildMillimeterGraphSvg(disp.graphConfig, false);
+          assert(built.svgMarkup.includes('<svg') && built.svgMarkup.includes('graph-pt'), `${exp.id} random #${k} renders SVG graph`);
+        }
+      }
+    }
+
+    // 4. Test input normalizer (Arabic-Indic digits, comma decimals, trailing zeros, sci notation)
+    assertClose(normalizeNumericInput('٧،٢٦'), 7.26, 1e-9, 'Normalizes Arabic-Indic digits + Arabic comma');
+    assertClose(normalizeNumericInput('  7,2600  '), 7.26, 1e-9, 'Normalizes comma decimal + whitespace + trailing zeros');
+    assertClose(normalizeNumericInput('1.49×10^-6'), 1.49e-6, 1e-12, 'Normalizes ×10^-6 scientific notation');
+    assert(Number.isNaN(normalizeNumericInput('')), 'Empty string returns NaN');
+    assert(Number.isNaN(normalizeNumericInput('abc')), 'Non-numeric string returns NaN');
+
+    // 5. Test tolerance & mistake diagnostics
+    assert(withinTolerance(7.2, 7.263, { type: 'percent', value: 2 }).ok, '7.2 is within ±2% of 7.263');
+    assert(!withinTolerance(6.5, 7.263, { type: 'percent', value: 2 }).ok, '6.5 is outside ±2% of 7.263');
+    assert(withinTolerance(0.60, 0.559, { type: 'abs', value: 0.05 }).ok, '0.60 is within ±0.05 V of 0.559');
+
+    // 6. Test Exam generator obeys Doctor's rule (1 graph + 2 non-graph, distinct, across seeds)
+    for (let i = 0; i < 15; i++) {
+      const spec = generateExamSpec(`EXAM-CHECK-${i}`);
+      assert(spec.length === 3, `Exam #${i} has 3 questions`);
+      const exps = spec.map(s => getExperimentById(s.expId));
+      const ids = new Set(exps.map(e => e.id));
+      assert(ids.size === 3, `Exam #${i} experiments are distinct`);
+      assert(exps.filter(e => e.hasGraph).length === 1, `Exam #${i} has exactly 1 graph experiment`);
+      assert(exps.filter(e => !e.hasGraph).length === 2, `Exam #${i} has exactly 2 non-graph experiments`);
+    }
+
+    // 7. Regression helper edge check
+    const reg = linearRegression([{ x: 0, y: 6 }, { x: 6, y: 0 }]);
+    assertClose(reg.slope, -1, 1e-9, 'Linear regression slope = -1');
+    assertClose(reg.yIntercept, 6, 1e-9, 'Linear regression y-intercept = 6');
+    assertClose(reg.xIntercept, 6, 1e-9, 'Linear regression x-intercept = 6');
+    assertClose(reg.r2, 1, 1e-9, 'Linear regression R² = 1');
+
+    // 8. Apparatus & schematic diagrams exist for all 10 experiments
+    for (const exp of EXPERIMENTS) {
+      const arSvg = renderExperimentDiagram(exp.id, 'ar');
+      const enSvg = renderExperimentDiagram(exp.id, 'en');
+      assert(arSvg.includes('<svg') && arSvg.includes('</svg>'), `${exp.id} has AR SVG diagram`);
+      assert(enSvg.includes('<svg') && enSvg.includes('</svg>'), `${exp.id} has EN SVG diagram`);
+    }
+    const h1Svg = renderExperimentDiagram('H1', 'ar');
+    assert(['T₁', 'T₂', 'T₃', 'T₄'].every(lbl => h1Svg.includes(lbl)), 'H1 Searle diagram includes T1..T4 labels');
+
+    const summary = { passed, failed, total: passed + failed, log };
+    window.__UNIT_TEST_RESULTS__ = summary;
+    document.getElementById('results').textContent =
+      `Passed: ${passed} / ${passed + failed} (Failed: ${failed})\n\n` + log.join('\n');
+  </script>
+</body>
+</html>
